@@ -119,11 +119,11 @@ static int storeInfo(BLURAY_TITLE_INFO* ti, titlelist *tList, int pos)
 	return 0;
 }
 
-static int parseInfo(const char *bd_path, titlelist *tList)
+static int parseInfo(const char *bd_path, const char *keyfile, titlelist *tList)
 {
 	int ii, pos = 0, ret = 0;
 
-	BLURAY *bd = bd_open(bd_path, NULL);
+	BLURAY *bd = bd_open(bd_path, keyfile);
 	if (!bd) {
 		fprintf(stderr, "[blurayinfo] Failed to open:%s\n", bd_path);
 		return ret;
@@ -177,10 +177,10 @@ PyObject *_getTitles(PyObject *self, PyObject *args)
 {
 	titlelist *tList;
 	int i;
-	char *s;
+	char *s, *keyfile = NULL;
 	PyObject *plist, *result, *duration, *clip_id, *languages, *coding_type, *chapters, *title_id;
 
-	if(!PyArg_ParseTuple(args, "s", &s)) {
+	if(!PyArg_ParseTuple(args, "s|z", &s, &keyfile)) {
 		fprintf(stderr, "[blurayinfo] getTitles: wrong arguments!\n");
 		return NULL;
 	}
@@ -192,8 +192,12 @@ PyObject *_getTitles(PyObject *self, PyObject *args)
 		return NULL;
 
 	tList = newTitleList();
-	if(!parseInfo(s, tList)) {
+	if(!parseInfo(s, keyfile, tList)) {
 		fprintf(stderr, "[blurayinfo] getTitles: error in parse!\n");
+		freeTitleList(tList);
+		Py_DECREF(plist);
+		Py_DECREF(result);
+		PyErr_SetString(PyExc_RuntimeError, "Unable to read Blu-ray titles");
 		return NULL;
 	}
 
@@ -225,12 +229,12 @@ PyObject *_getTitles(PyObject *self, PyObject *args)
 	return result;
 }
 
-static int parseChapters(const char *bd_path, titlelist *tList, int title_id, int clip_id)
+static int parseChapters(const char *bd_path, const char *keyfile, titlelist *tList, int title_id, int clip_id)
 {
 	int ii, ret = 0, pos = 0;
 	uint64_t start_time = 2000000, end_time = 0;
 
-	BLURAY *bd = bd_open(bd_path, NULL);
+	BLURAY *bd = bd_open(bd_path, keyfile);
 	if (!bd) {
 		fprintf(stderr, "[blurayinfo] Failed to open %s\n", bd_path);
 		return 0;
@@ -271,10 +275,10 @@ PyObject *_getChapters(PyObject *self, PyObject *args)
 {
 	titlelist *tList;
 	int i, c;
-	char *s;
+	char *s, *keyfile = NULL;
 	PyObject *result, *duration;
 
-	if(!PyArg_ParseTuple(args, "sii", &s, &i, &c)) {
+	if(!PyArg_ParseTuple(args, "sii|z", &s, &i, &c, &keyfile)) {
 		fprintf(stderr, "[blurayinfo] getChapters: wrong arguments!\n");
 		return NULL;
 	}
@@ -283,8 +287,11 @@ PyObject *_getChapters(PyObject *self, PyObject *args)
 		return NULL;
 
 	tList = newTitleList();
-	if(!parseChapters(s, tList, i, c)) {
+	if(!parseChapters(s, keyfile, tList, i, c)) {
 		fprintf(stderr, "[blurayinfo] getChapters: error in parse!\n");
+		freeTitleList(tList);
+		Py_DECREF(result);
+		PyErr_SetString(PyExc_RuntimeError, "Unable to read Blu-ray chapters");
 		return NULL;
 	}
 
@@ -393,4 +400,3 @@ void initblurayinfo(void)
 }
 
 #endif
-

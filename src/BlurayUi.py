@@ -18,7 +18,7 @@ from Tools.BoundFunction import boundFunction
 from Tools.Directories import resolveFilename, SCOPE_PLUGINS
 from Tools.LoadPixmap import LoadPixmap
 
-from . import _
+from . import AACS_KEYDB_PATHS, _, findAacsKeyDb
 from . import blurayinfo
 
 
@@ -47,7 +47,8 @@ class BlurayPlayer(MoviePlayer):
 		service = self.session.nav.getCurrentService()
 		if service is not None and self.cur[4] > 2:
 			try:
-				for chapter in blurayinfo.getChapters(self.cur[6], self.cur[5], self.playnext):
+				keyfile = self.cur[7] if len(self.cur) > 7 else None
+				for chapter in blurayinfo.getChapters(self.cur[6], self.cur[5], self.playnext, keyfile):
 					self.chapters.append(long(chapter))
 					self.addMark((long(chapter), self.CUT_TYPE_MARK))
 			except Exception as e:
@@ -129,13 +130,17 @@ class BlurayMain(Screen):
 					</convert>
 				</widget>
 				<widget name="thumbnail" position="540,105" size="300,170" transparent="1" alphatest="on" />
-				<ePixmap position="126,376" size="210,60" pixmap="skin_default/buttons/red.png" \
+				<ePixmap position="30,376" size="180,60" pixmap="skin_default/buttons/red.png" \
 					transparent="1" alphatest="on" />
-				<ePixmap position="522,376" size="210,60" pixmap="skin_default/buttons/green.png" \
+				<ePixmap position="337,376" size="180,60" pixmap="skin_default/buttons/green.png" \
 					transparent="1" alphatest="on" />
-				<widget source="key_red" render="Label" position="120,387" zPosition="2" size="222,45" \
+				<ePixmap position="645,376" size="180,60" pixmap="skin_default/buttons/blue.png" \
+					transparent="1" alphatest="on" />
+				<widget source="key_red" render="Label" position="30,387" zPosition="2" size="180,45" \
 					valign="center" halign="center" font="Regular;33" transparent="1" />
-				<widget source="key_green" render="Label" position="510,387" zPosition="2" size="222,45" \
+				<widget source="key_green" render="Label" position="337,387" zPosition="2" size="180,45" \
+					valign="center" halign="center" font="Regular;33" transparent="1" />
+				<widget source="key_blue" render="Label" position="645,387" zPosition="2" size="180,45" \
 					valign="center" halign="center" font="Regular;33" transparent="1" />
 			</screen>"""
 	else:
@@ -154,13 +159,17 @@ class BlurayMain(Screen):
 					</convert>
 				</widget>
 				<widget name="thumbnail" position="360,70" size="300,170" transparent="1" alphatest="on" />
-				<ePixmap position="124,251" size="140,40" pixmap="skin_default/buttons/red.png" \
+				<ePixmap position="40,251" size="140,40" pixmap="skin_default/buttons/red.png" \
 					transparent="1" alphatest="on" />
-				<ePixmap position="408,251" size="140,40" pixmap="skin_default/buttons/green.png" \
+				<ePixmap position="265,251" size="140,40" pixmap="skin_default/buttons/green.png" \
 					transparent="1" alphatest="on" />
-				<widget source="key_red" render="Label" position="130,258" zPosition="2" size="148,30" \
+				<ePixmap position="490,251" size="140,40" pixmap="skin_default/buttons/blue.png" \
+					transparent="1" alphatest="on" />
+				<widget source="key_red" render="Label" position="40,258" zPosition="2" size="140,30" \
 					valign="center" halign="center" font="Regular;22" transparent="1" />
-				<widget source="key_green" render="Label" position="400,258" zPosition="2" size="148,30" \
+				<widget source="key_green" render="Label" position="265,258" zPosition="2" size="140,30" \
+					valign="center" halign="center" font="Regular;22" transparent="1" />
+				<widget source="key_blue" render="Label" position="490,258" zPosition="2" size="140,30" \
 					valign="center" halign="center" font="Regular;22" transparent="1" />
 			</screen>"""
 
@@ -171,15 +180,18 @@ class BlurayMain(Screen):
 		self.res = res
 		self.name = ''
 		self.playnext = 0
+		self.aacsKeyFile = None
 		self.closeScreen = False
 		self['key_red'] = StaticText(_('Exit'))
 		self['key_green'] = StaticText(_('Ok'))
+		self['key_blue'] = StaticText(_('Settings'))
 		self['actions'] = ActionMap(['OkCancelActions', 'ColorActions'],
 				{
 					'cancel': self.Exit,
 					'red': self.Exit,
 					'ok': self.Ok,
 					'green': self.Ok,
+					'blue': self.OpenSettings,
 				})
 		self['list'] = List([])
 		self['name'] = Label()
@@ -223,9 +235,25 @@ class BlurayMain(Screen):
 
 	def OpenDisc(self):
 		content = []
+		self.aacsKeyFile = None
+		if os.path.isdir(os.path.join(self.res, 'AACS')):
+			if not config.plugins.blurayplayer.enable_aacs.value:
+				content.append((_('AACS support is disabled. Open Settings with the blue button.'),
+						[None], None, None, 0, 0))
+				self['list'].setList(content)
+				self.updateDiscInfo()
+				return
+			self.aacsKeyFile = findAacsKeyDb()
+			if not self.aacsKeyFile:
+				content.append((_('AACS key database is missing or unreadable: %s') %
+						' or '.join(AACS_KEYDB_PATHS),
+						[None], None, None, 0, 0))
+				self['list'].setList(content)
+				self.updateDiscInfo()
+				return
 		x = 1
 		try:
-			for title in blurayinfo.getTitles(self.res):
+			for title in blurayinfo.getTitles(self.res, self.aacsKeyFile):
 				title_entry = _('%d. Duration %d:%02d:%02d %d chapters') % \
 						(x, title[0] / 90000 / 3600, title[0] / 90000 % 3600 / 60,
 						title[0] / 90000 % 60, title[4])
@@ -238,6 +266,9 @@ class BlurayMain(Screen):
 			print('[BlurayPlayer] blurayinfo.getTitles:', e)
 			content.append((_('Error in reading titles...'), [None], None, None, 0, 0))
 		self['list'].setList(content)
+		self.updateDiscInfo()
+
+	def updateDiscInfo(self):
 
 		thumbnail = None
 		path = os.path.join(self.res, 'BDMV/META/DL/')
@@ -272,6 +303,13 @@ class BlurayMain(Screen):
 		self['thumbnail'].instance.setScale(1)
 		self['thumbnail'].instance.setPixmap(LoadPixmap(thumbnail))
 
+	def OpenSettings(self):
+		from .BluraySetup import BluraySetup
+		self.session.openWithCallback(self.SettingsClosed, BluraySetup)
+
+	def SettingsClosed(self, *args):
+		self.OpenDisc()
+
 	def Ok(self):
 		current = self['list'].getCurrent()
 		if current and current[1][self.playnext]:
@@ -282,7 +320,7 @@ class BlurayMain(Screen):
 			if len(current[1]) == self.playnext:
 				self.playnext = 0
 			self.Timer.start(20000, True)
-			current += (self.res,)
+			current += (self.res, self.aacsKeyFile)
 			self.session.openWithCallback(self.MoviePlayerCallback,
 					BlurayPlayer, service=ref,
 					cur=current, playnext=self.playnext)

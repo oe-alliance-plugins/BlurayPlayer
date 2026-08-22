@@ -1,7 +1,10 @@
 from __future__ import print_function
 
 import os
+from os.path import basename, dirname, exists, isdir, join
 
+from Components.Harddisk import harddiskmanager
+from Components.Scanner import Scanner, ScanPath
 from Screens.MovieSelection import MovieSelection
 from Plugins.Plugin import PluginDescriptor
 from enigma import getDesktop
@@ -67,15 +70,77 @@ def dirBrowser(session, **kwargs):
 	session.open(BlurayPlayerDirBrowser)
 
 
+def getDiscMountpoint():
+	cd = harddiskmanager.getCD()
+	mountpoint = harddiskmanager.getAutofsMountpoint(cd) if cd else None
+	if mountpoint and isdir(join(mountpoint, 'BDMV', 'STREAM')):
+		return mountpoint
+	return None
+
+
+def playDisc(session, **kwargs):
+	mountpoint = getDiscMountpoint()
+	if mountpoint:
+		from .BlurayUi import BlurayMain
+		session.open(BlurayMain, mountpoint)
+
+
+def filescan_open(files, session, **kwargs):
+	for item in files:
+		if basename(item.path).lower() == 'index.bdmv':
+			mountpoint = dirname(dirname(item.path))
+			if isdir(join(mountpoint, 'BDMV', 'STREAM')):
+				from .BlurayUi import BlurayMain
+				session.open(BlurayMain, mountpoint)
+				return
+
+
+def filescan(**kwargs):
+	class BlurayScanner(Scanner):
+		def checkFile(self, item):
+			return (basename(item.path).lower() == 'index.bdmv'
+				and exists(item.path)
+				and isdir(join(dirname(item.path), 'STREAM')))
+
+	return [BlurayScanner(
+		mimetypes=None,
+		paths_to_scan=[
+			ScanPath(path='BDMV', with_subdirs=False),
+			ScanPath(path='bdmv', with_subdirs=False),
+		],
+		name='Blu-ray',
+		description=_('Blu-ray player'),
+		openfnc=filescan_open,
+	)]
+
+
+def menu(menuid, **kwargs):
+	if menuid == 'mainmenu' and getDiscMountpoint():
+		return [(_('Blu-ray player'), playDisc, 'bluray_player', 47)]
+	return []
+
+
 def Plugins(**kwargs):
 	screenwidth = getDesktop(0).size().width()
 	if screenwidth and screenwidth == 1920:
 		icon = 'BlurayPlayer_FHD.png'
 	else:
 		icon = 'BlurayPlayer_HD.png'
-	return [PluginDescriptor(
+	return [
+		PluginDescriptor(
 			name=_('Blu-ray player'),
 			description=_('Watch blu-ray discs in folder or iso'),
 			where=[PluginDescriptor.WHERE_PLUGINMENU],
 			icon=icon,
-			fnc=dirBrowser)]
+			fnc=dirBrowser),
+		PluginDescriptor(
+			where=PluginDescriptor.WHERE_FILESCAN,
+			needsRestart=False,
+			fnc=filescan),
+		PluginDescriptor(
+			name=_('Blu-ray player'),
+			description=_('Watch blu-ray discs in folder or iso'),
+			where=PluginDescriptor.WHERE_MENU,
+			needsRestart=False,
+			fnc=menu),
+	]
