@@ -18,7 +18,8 @@ from Tools.BoundFunction import boundFunction
 from Tools.Directories import resolveFilename, SCOPE_PLUGINS
 from Tools.LoadPixmap import LoadPixmap
 
-from . import AACS_KEYDB_PATHS, _, findAacsKeyDb
+from . import (AACS_KEYDB_PATHS, _, findAacsKeyDb, getAudioLanguage,
+		getCountryCode, getDiscLanguage, getRegionCode, normalizeLanguage)
 from . import blurayinfo
 
 
@@ -41,39 +42,69 @@ class BlurayPlayer(MoviePlayer):
 		self.cur = cur
 		self.playnext = playnext
 		self.chapters = []
+		self.audioSelectTimer = eTimer()
+		self.audioSelectTimer.callback.append(self.selectPreferredAudio)
+		self.audioSelectAttempts = 0
 		self.onLayoutFinish.append(self.LayoutFinish)
 
 	def LayoutFinish(self):
 		service = self.session.nav.getCurrentService()
 		if service is not None and self.cur[4] > 2:
 			try:
-				keyfile = self.cur[7] if len(self.cur) > 7 else None
-				for chapter in blurayinfo.getChapters(self.cur[6], self.cur[5], self.playnext, keyfile):
+				keyfile = self.cur[8] if len(self.cur) > 8 else None
+				for chapter in blurayinfo.getChapters(self.cur[7], self.cur[5], self.playnext, keyfile):
 					self.chapters.append(long(chapter))
 					self.addMark((long(chapter), self.CUT_TYPE_MARK))
 			except Exception as e:
 				print('[BlurayPlayer] error in add chapters', e)
+		self.audioSelectTimer.start(750, True)
 
 	def blurayseekableStatusChanged(self):
+		self.audioSelectAttempts = 0
+		self.selectPreferredAudio()
+
+	def selectPreferredAudio(self):
 		service = self.session.nav.getCurrentService()
 		audio = service and service.audioTracks()
-		if audio:
+		if audio and audio.getNumberOfTracks():
 			n = audio.getNumberOfTracks()
-			for langval in (config.autolanguage.audio_autoselect1.value.split(' '), config.autolanguage.audio_autoselect2.value.split(' '), config.autolanguage.audio_autoselect3.value.split(' '), config.autolanguage.audio_autoselect4.value.split(' ')):
-				for autolang in langval:
-					if autolang and autolang in self.cur[2]:
-						ti = 0
-						for li, lang in enumerate(self.cur[2]):
-							if self.cur[3][li] == audio.getTrackInfo(ti).getDescription():  # Ignore unrecognized tracks
-								if autolang == lang:
-									if ti > 0:
-										print('[BlurayPlayer] select autolanguage track', ti, lang)
-										audio.selectTrack(ti)
-									return
-								elif ti < n:
-									ti += 1
-								else:
-									break
+			discLanguages = []
+			rawLanguages = self.cur[2] or []
+			if not isinstance(rawLanguages, (list, tuple)):
+				rawLanguages = (rawLanguages,)
+			for value in rawLanguages:
+				for language in str(value).split('/'):
+					language = normalizeLanguage(language)
+					if language:
+						discLanguages.append(language)
+			priorities = [getAudioLanguage()]
+			for setting in (config.autolanguage.audio_autoselect1,
+					config.autolanguage.audio_autoselect2,
+					config.autolanguage.audio_autoselect3,
+					config.autolanguage.audio_autoselect4):
+				for value in setting.value.split():
+					value = normalizeLanguage(value)
+					if len(value) == 3 and value not in priorities:
+						priorities.append(value)
+			print('[BlurayPlayer] disc audio languages', discLanguages,
+					'preferred', priorities)
+			for preferred in priorities:
+				for track in range(n):
+					info = audio.getTrackInfo(track)
+					languages = [normalizeLanguage(value) for value in info.getLanguage().split('/')]
+					# The native M2TS service exposes no language for some Blu-ray
+					# audio tracks.  libbluray still reports the ordered stream
+					# languages, so use that metadata for the corresponding track.
+					if track < len(discLanguages) and discLanguages[track] not in languages:
+						languages.append(discLanguages[track])
+					if preferred in languages:
+						if track != audio.getCurrentTrack():
+							print('[BlurayPlayer] select preferred audio track', track, preferred)
+							audio.selectTrack(track)
+						return
+		self.audioSelectAttempts += 1
+		if self.audioSelectAttempts < 8:
+			self.audioSelectTimer.start(500, True)
 
 	def handleLeave(self, how):
 		if len(self.chapters):
@@ -253,7 +284,10 @@ class BlurayMain(Screen):
 				return
 		x = 1
 		try:
-			for title in blurayinfo.getTitles(self.res, self.aacsKeyFile):
+			titles = blurayinfo.getTitles(self.res, self.aacsKeyFile,
+					getDiscLanguage(), getAudioLanguage(), getCountryCode(), getRegionCode())
+			titles = self.preferLocalizedMainTitle(titles, getDiscLanguage())
+			for title in titles:
 				title_entry = _('%d. Duration %d:%02d:%02d %d chapters') % \
 						(x, title[0] / 90000 / 3600, title[0] / 90000 % 3600 / 60,
 						title[0] / 90000 % 60, title[4])
@@ -267,6 +301,27 @@ class BlurayMain(Screen):
 			content.append((_('Error in reading titles...'), [None], None, None, 0, 0))
 		self['list'].setList(content)
 		self.updateDiscInfo()
+
+	def preferLocalizedMainTitle(self, titles, preferredLanguage):
+		"""Put the matching seamless-branching variant at the top of the list."""
+		if len(titles) < 2 or not preferredLanguage:
+			return titles
+		longest = max(title[0] for title in titles)
+		variants = [title for title in titles if title[0] == longest]
+		if len(variants) < 2:
+			return titles
+		languages = variants[0][2][1:].split('/')
+		languages = [normalizeLanguage(value) for value in languages]
+		if preferredLanguage not in languages or len(variants) < len(languages):
+			return titles
+		# Localized seamless-branching playlists are stored in the same order as
+		# their primary audio languages.  Prefer the playlist number returned by
+		# libbluray and retain the title index as a compatibility fallback.
+		variants.sort(key=lambda title: title[6] if len(title) > 6 else title[5])
+		preferred = variants[languages.index(preferredLanguage)]
+		print('[BlurayPlayer] prefer localized playlist',
+				preferred[6] if len(preferred) > 6 else preferred[5], preferredLanguage)
+		return [preferred] + [title for title in titles if title is not preferred]
 
 	def updateDiscInfo(self):
 
@@ -312,18 +367,19 @@ class BlurayMain(Screen):
 
 	def Ok(self):
 		current = self['list'].getCurrent()
-		if current and current[1][self.playnext]:
-			ref = eServiceReference(3, 0, os.path.join(self.res, 'BDMV/STREAM/',
-					current[1][self.playnext] + '.m2ts'))
-			ref.setName('%s - %s' % (self.name, current[1][self.playnext][-10:]))
-			self.playnext += 1
-			if len(current[1]) == self.playnext:
-				self.playnext = 0
+		if current and current[1] and current[1][0]:
+			servicePath = 'bluray://%s?title=%d' % (self.res, current[5])
+			if self.aacsKeyFile:
+				servicePath += '&keyfile=%s' % self.aacsKeyFile
+			servicePath += '&menu=%s&audio=%s&country=%s&region=%d' % (
+					getDiscLanguage(), getAudioLanguage(), getCountryCode(), getRegionCode())
+			ref = eServiceReference(3, 0, servicePath)
+			ref.setName('%s - %d' % (self.name, current[5] + 1))
 			self.Timer.start(20000, True)
 			current += (self.res, self.aacsKeyFile)
 			self.session.openWithCallback(self.MoviePlayerCallback,
 					BlurayPlayer, service=ref,
-					cur=current, playnext=self.playnext)
+					cur=current, playnext=-1)
 
 	def enableCloseScreen(self):
 		self.closeScreen = True

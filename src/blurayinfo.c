@@ -30,6 +30,7 @@ typedef struct {
 	char coding_type[512];
 	uint32_t chapters;
 	int title_id;
+	uint32_t playlist;
 } titlelist;
 
 typedef struct {
@@ -90,6 +91,7 @@ static int storeInfo(BLURAY_TITLE_INFO* ti, titlelist *tList, int pos)
 
 	tList[pos].duration = ti->duration;
 	tList[pos].chapters = ti->chapter_count;
+	tList[pos].playlist = ti->playlist;
 
 	for (ii = 0; ii < ti->clip_count; ii++) {
 		char *clip = NULL;
@@ -119,7 +121,23 @@ static int storeInfo(BLURAY_TITLE_INFO* ti, titlelist *tList, int pos)
 	return 0;
 }
 
-static int parseInfo(const char *bd_path, const char *keyfile, titlelist *tList)
+static void applyPlayerSettings(BLURAY *bd, const char *menu_lang,
+		const char *audio_lang, const char *country, int region)
+{
+	if (menu_lang && *menu_lang) {
+		bd_set_player_setting_str(bd, BLURAY_PLAYER_SETTING_MENU_LANG, menu_lang);
+		bd_set_player_setting_str(bd, BLURAY_PLAYER_SETTING_PG_LANG, menu_lang);
+	}
+	if (audio_lang && *audio_lang)
+		bd_set_player_setting_str(bd, BLURAY_PLAYER_SETTING_AUDIO_LANG, audio_lang);
+	if (country && *country)
+		bd_set_player_setting_str(bd, BLURAY_PLAYER_SETTING_COUNTRY_CODE, country);
+	if (region == 1 || region == 2 || region == 4)
+		bd_set_player_setting(bd, BLURAY_PLAYER_SETTING_REGION_CODE, region);
+}
+
+static int parseInfo(const char *bd_path, const char *keyfile, titlelist *tList,
+		const char *menu_lang, const char *audio_lang, const char *country, int region)
 {
 	int ii, pos = 0, ret = 0;
 
@@ -128,6 +146,7 @@ static int parseInfo(const char *bd_path, const char *keyfile, titlelist *tList)
 		fprintf(stderr, "[blurayinfo] Failed to open:%s\n", bd_path);
 		return ret;
 	}
+	applyPlayerSettings(bd, menu_lang, audio_lang, country, region);
 
 	int title_count = bd_get_titles(bd, TITLES_RELEVANT, 180);
 	if (title_count == 0) {
@@ -177,10 +196,12 @@ PyObject *_getTitles(PyObject *self, PyObject *args)
 {
 	titlelist *tList;
 	int i;
-	char *s, *keyfile = NULL;
-	PyObject *plist, *result, *duration, *clip_id, *languages, *coding_type, *chapters, *title_id;
+	char *s, *keyfile = NULL, *menu_lang = NULL, *audio_lang = NULL, *country = NULL;
+	int region = 0;
+	PyObject *plist, *result, *duration, *clip_id, *languages, *coding_type, *chapters, *title_id, *playlist;
 
-	if(!PyArg_ParseTuple(args, "s|z", &s, &keyfile)) {
+	if(!PyArg_ParseTuple(args, "s|zsssi", &s, &keyfile, &menu_lang,
+			&audio_lang, &country, &region)) {
 		fprintf(stderr, "[blurayinfo] getTitles: wrong arguments!\n");
 		return NULL;
 	}
@@ -192,7 +213,7 @@ PyObject *_getTitles(PyObject *self, PyObject *args)
 		return NULL;
 
 	tList = newTitleList();
-	if(!parseInfo(s, keyfile, tList)) {
+	if(!parseInfo(s, keyfile, tList, menu_lang, audio_lang, country, region)) {
 		fprintf(stderr, "[blurayinfo] getTitles: error in parse!\n");
 		freeTitleList(tList);
 		Py_DECREF(plist);
@@ -211,12 +232,14 @@ PyObject *_getTitles(PyObject *self, PyObject *args)
 			coding_type = Py_BuildValue("s", tList[i].coding_type);
 			chapters = Py_BuildValue("i", tList[i].chapters);
 			title_id = Py_BuildValue("i", tList[i].title_id);
+			playlist = Py_BuildValue("I", tList[i].playlist);
 			PyList_Append(plist, duration);
 			PyList_Append(plist, clip_id);
 			PyList_Append(plist, languages);
 			PyList_Append(plist, coding_type);
 			PyList_Append(plist, chapters);
 			PyList_Append(plist, title_id);
+			PyList_Append(plist, playlist);
 			PyList_Append(result, plist);
 			if(!(plist = PyList_New(0))) {
 				freeTitleList(tList);
@@ -247,20 +270,25 @@ static int parseChapters(const char *bd_path, const char *keyfile, titlelist *tL
 	}
 
 	BLURAY_TITLE_INFO* ti = bd_get_title_info(bd, title_id, 0);
-	for (ii = 0; ii <= clip_id; ii++) {
-		if (end_time)
-			start_time += end_time;
-		end_time += ti->clips[ii].out_time - ti->clips[ii].in_time;
-	}
-
 	int chapter_count = ti->chapter_count;
 	if (chapter_count > 99)
 		chapter_count = 99;
 
-	for (ii = 0; ii < chapter_count; ii++) {
-		uint64_t chaper_time = ti->chapters[ii].start;
-		if (chaper_time > start_time && chaper_time <= end_time)
-			tList[pos++].duration = chaper_time;
+	if (clip_id < 0) {
+		for (ii = 0; ii < chapter_count; ii++)
+			tList[pos++].duration = ti->chapters[ii].start;
+	} else {
+		for (ii = 0; ii <= clip_id; ii++) {
+			if (end_time)
+				start_time += end_time;
+			end_time += ti->clips[ii].out_time - ti->clips[ii].in_time;
+		}
+
+		for (ii = 0; ii < chapter_count; ii++) {
+			uint64_t chaper_time = ti->chapters[ii].start;
+			if (chaper_time > start_time && chaper_time <= end_time)
+				tList[pos++].duration = chaper_time;
+		}
 	}
 	tList[pos].duration = -1;
 	bd_free_title_info(ti);
