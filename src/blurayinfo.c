@@ -19,15 +19,20 @@
 
 #include <Python.h>
 #include <dirent.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include <libbluray/bluray.h>
 #include <udfread/udfread.h>
 
+#define MAX_TITLE_ENTRIES 100
+
 typedef struct {
 	uint64_t duration;
-	char clip_id[128];
-	char languages[256];
-	char coding_type[512];
+	char *clip_id;
+	char *languages;
+	char *coding_type;
 	uint32_t chapters;
 	int title_id;
 	uint32_t playlist;
@@ -72,53 +77,53 @@ static const char *_lookup_str(const VALUE_MAP *map, int val)
 	return "???";
 }
 
-static char *_mk_path(const char *base, const char *sub)
+static int appendInfoString(char **text, const char *value, size_t valueLength)
 {
-	size_t n1 = strlen(base);
-	size_t n2 = strlen(sub);
-	char *result = (char*)malloc(n1 + n2 + 2);
-	if (result) {
-		strcpy(result, base);
-		strcat(result, "/");
-		strcat(result, sub);
+	size_t length = *text ? strlen(*text) : 0;
+	if (valueLength > SIZE_MAX - length - 2) {
+		PyErr_SetString(PyExc_OverflowError, "Blu-ray metadata is too large");
+		return 0;
 	}
-	return result;
+	char *result = realloc(*text, length + valueLength + 2);
+	if (!result) {
+		PyErr_NoMemory();
+		return 0;
+	}
+	result[length] = '/';
+	memcpy(result + length + 1, value, valueLength);
+	result[length + valueLength + 1] = '\0';
+	*text = result;
+	return 1;
 }
 
 static int storeInfo(BLURAY_TITLE_INFO* ti, titlelist *tList, int pos)
 {
-	int ii;
+	uint32_t ii;
+	if (!ti || !ti->clip_count || !ti->clips)
+		return 0;
+	BLURAY_CLIP_INFO *ci = &ti->clips[0];
+	if (ci->audio_stream_count && !ci->audio_streams)
+		return 0;
 
 	tList[pos].duration = ti->duration;
 	tList[pos].chapters = ti->chapter_count;
 	tList[pos].playlist = ti->playlist;
 
 	for (ii = 0; ii < ti->clip_count; ii++) {
-		char *clip = NULL;
-		clip = _mk_path(tList[pos].clip_id, ti->clips[ii].clip_id);
-		if (clip == NULL)
-			continue;
-		strcpy(tList[pos].clip_id, clip);
-		free(clip);
+		const char *clip = ti->clips[ii].clip_id;
+		if (!appendInfoString(&tList[pos].clip_id, clip, strnlen(clip, sizeof(ti->clips[ii].clip_id))))
+			return 0;
 	}
 
-	BLURAY_CLIP_INFO *ci = &ti->clips[0];
 	for (ii = 0; ii < ci->audio_stream_count; ii++) {
-		char *lang = NULL, *coding = NULL;
-		lang = _mk_path(tList[pos].languages, (const char *)ci->audio_streams[ii].lang);
-		if (lang == NULL)
-			continue;
-		strcpy(tList[pos].languages, lang);
-		free(lang);
-
-		coding = _mk_path(tList[pos].coding_type, _lookup_str(codec_map, ci->audio_streams[ii].coding_type));
-		if (coding == NULL)
-			continue;
-		strcpy(tList[pos].coding_type, coding);
-		free(coding);
+		const char *lang = (const char *)ci->audio_streams[ii].lang;
+		const char *coding = _lookup_str(codec_map, ci->audio_streams[ii].coding_type);
+		if (!appendInfoString(&tList[pos].languages, lang, strnlen(lang, sizeof(ci->audio_streams[ii].lang))) ||
+				!appendInfoString(&tList[pos].coding_type, coding, strlen(coding)))
+			return 0;
 	}
 
-	return 0;
+	return 1;
 }
 
 static void applyPlayerSettings(BLURAY *bd, const char *menu_lang,
@@ -153,22 +158,29 @@ static int parseInfo(const char *bd_path, const char *keyfile, titlelist *tList,
 		fprintf(stderr, "[blurayinfo] No usable playlists found!\n");
 		goto fail;
 	}
-	if (title_count > 99)
-		title_count = 99;
-
 	int main_title = bd_get_main_title(bd);
-	BLURAY_TITLE_INFO* ti = bd_get_title_info(bd, main_title, 0);
-	tList[pos].title_id = main_title;
-	storeInfo(ti, tList, pos++);
-	bd_free_title_info(ti);
+	if (main_title >= 0 && main_title < title_count) {
+		BLURAY_TITLE_INFO *ti = bd_get_title_info(bd, main_title, 0);
+		tList[pos].title_id = main_title;
+		int stored = storeInfo(ti, tList, pos);
+		if (ti)
+			bd_free_title_info(ti);
+		if (!stored)
+			goto fail;
+		pos++;
+	}
 
-	for (ii = 0; ii < title_count; ii++) {
-		BLURAY_TITLE_INFO* ti = bd_get_title_info(bd, ii, 0);
-		if (ii != main_title) {
-			tList[pos].title_id = ii;
-			storeInfo(ti, tList, pos++);
-		}
-		bd_free_title_info(ti);
+	for (ii = 0; ii < title_count && pos < MAX_TITLE_ENTRIES; ii++) {
+		if (ii == main_title)
+			continue;
+		BLURAY_TITLE_INFO *ti = bd_get_title_info(bd, ii, 0);
+		tList[pos].title_id = ii;
+		int stored = storeInfo(ti, tList, pos);
+		if (ti)
+			bd_free_title_info(ti);
+		if (!stored)
+			goto fail;
+		pos++;
 	}
 
 	ret = 1;
@@ -179,16 +191,21 @@ fail:
 
 titlelist *newTitleList(void)
 {
-	titlelist *tList = malloc(sizeof(titlelist)*100);
-	if(!tList)
-		exit(0);
-
-	memset(tList, 0, sizeof(titlelist)*100);
+	titlelist *tList = calloc(MAX_TITLE_ENTRIES, sizeof(titlelist));
+	if (!tList)
+		PyErr_NoMemory();
 	return tList;
 }
 
 void freeTitleList(titlelist *tList)
 {
+	if (tList) {
+		for (int i = 0; i < MAX_TITLE_ENTRIES; i++) {
+			free(tList[i].clip_id);
+			free(tList[i].languages);
+			free(tList[i].coding_type);
+		}
+	}
 	free(tList);
 }
 
@@ -198,7 +215,7 @@ PyObject *_getTitles(PyObject *self, PyObject *args)
 	int i;
 	char *s, *keyfile = NULL, *menu_lang = NULL, *audio_lang = NULL, *country = NULL;
 	int region = 0;
-	PyObject *plist, *result, *duration, *clip_id, *languages, *coding_type, *chapters, *title_id, *playlist;
+	PyObject *plist, *result;
 
 	if(!PyArg_ParseTuple(args, "s|zsssi", &s, &keyfile, &menu_lang,
 			&audio_lang, &country, &region)) {
@@ -206,46 +223,36 @@ PyObject *_getTitles(PyObject *self, PyObject *args)
 		return NULL;
 	}
 
-	if(!(plist = PyList_New(0)))
-		return NULL;
-
 	if(!(result = PyList_New(0)))
 		return NULL;
 
 	tList = newTitleList();
+	if (!tList) {
+		Py_DECREF(result);
+		return NULL;
+	}
 	if(!parseInfo(s, keyfile, tList, menu_lang, audio_lang, country, region)) {
 		fprintf(stderr, "[blurayinfo] getTitles: error in parse!\n");
 		freeTitleList(tList);
-		Py_DECREF(plist);
 		Py_DECREF(result);
-		PyErr_SetString(PyExc_RuntimeError, "Unable to read Blu-ray titles");
+		if (!PyErr_Occurred())
+			PyErr_SetString(PyExc_RuntimeError, "Unable to read Blu-ray titles");
 		return NULL;
 	}
 
-	for (i = 0; i < 100; i++) {
-		if(tList[i].clip_id[0] == '\0')
+	for (i = 0; i < MAX_TITLE_ENTRIES; i++) {
+		if (!tList[i].clip_id)
 			break;
-		else {
-			duration = Py_BuildValue("k", (unsigned long)tList[i].duration);
-			clip_id = Py_BuildValue("s", tList[i].clip_id);
-			languages = Py_BuildValue("s", tList[i].languages);
-			coding_type = Py_BuildValue("s", tList[i].coding_type);
-			chapters = Py_BuildValue("i", tList[i].chapters);
-			title_id = Py_BuildValue("i", tList[i].title_id);
-			playlist = Py_BuildValue("I", tList[i].playlist);
-			PyList_Append(plist, duration);
-			PyList_Append(plist, clip_id);
-			PyList_Append(plist, languages);
-			PyList_Append(plist, coding_type);
-			PyList_Append(plist, chapters);
-			PyList_Append(plist, title_id);
-			PyList_Append(plist, playlist);
-			PyList_Append(result, plist);
-			if(!(plist = PyList_New(0))) {
-				freeTitleList(tList);
-				return NULL;
-			}
+		plist = Py_BuildValue("[KsssIiI]", (unsigned long long)tList[i].duration,
+			tList[i].clip_id, tList[i].languages ? tList[i].languages : "",
+			tList[i].coding_type ? tList[i].coding_type : "",
+			(unsigned int)tList[i].chapters, tList[i].title_id, (unsigned int)tList[i].playlist);
+		if (!plist || PyList_Append(result, plist) < 0) {
+			Py_XDECREF(plist);
+			Py_CLEAR(result);
+			break;
 		}
+		Py_DECREF(plist);
 	}
 
 	freeTitleList(tList);
@@ -264,15 +271,22 @@ static int parseChapters(const char *bd_path, const char *keyfile, titlelist *tL
 	}
 
 	int title_count = bd_get_titles(bd, TITLES_RELEVANT, 180);
-	if (title_count == 0) {
+	if (title_count == 0 || title_id < 0 || title_id >= title_count) {
 		fprintf(stderr, "[blurayinfo] No usable playlists found!\n");
 		goto fail;
 	}
 
 	BLURAY_TITLE_INFO* ti = bd_get_title_info(bd, title_id, 0);
+	if (!ti)
+		goto fail;
+	if ((ti->chapter_count && !ti->chapters) ||
+			(clip_id >= 0 && (!ti->clips || (uint32_t)clip_id >= ti->clip_count))) {
+		bd_free_title_info(ti);
+		goto fail;
+	}
 	int chapter_count = ti->chapter_count;
-	if (chapter_count > 99)
-		chapter_count = 99;
+	if (chapter_count >= MAX_TITLE_ENTRIES)
+		chapter_count = MAX_TITLE_ENTRIES - 1;
 
 	if (clip_id < 0) {
 		for (ii = 0; ii < chapter_count; ii++)
@@ -290,7 +304,7 @@ static int parseChapters(const char *bd_path, const char *keyfile, titlelist *tL
 				tList[pos++].duration = chaper_time;
 		}
 	}
-	tList[pos].duration = -1;
+	tList[pos].duration = UINT64_MAX;
 	bd_free_title_info(ti);
 
 	ret = 1;
@@ -315,6 +329,10 @@ PyObject *_getChapters(PyObject *self, PyObject *args)
 		return NULL;
 
 	tList = newTitleList();
+	if (!tList) {
+		Py_DECREF(result);
+		return NULL;
+	}
 	if(!parseChapters(s, keyfile, tList, i, c)) {
 		fprintf(stderr, "[blurayinfo] getChapters: error in parse!\n");
 		freeTitleList(tList);
@@ -323,11 +341,16 @@ PyObject *_getChapters(PyObject *self, PyObject *args)
 		return NULL;
 	}
 
-	for (i = 0; i < 1000; i++) {
-		if(tList[i].duration == -1)
+	for (i = 0; i < MAX_TITLE_ENTRIES; i++) {
+		if (tList[i].duration == UINT64_MAX)
 			break;
-		duration = Py_BuildValue("k", (unsigned long)tList[i].duration);
-		PyList_Append(result, duration);
+		duration = PyLong_FromUnsignedLongLong(tList[i].duration);
+		if (!duration || PyList_Append(result, duration) < 0) {
+			Py_XDECREF(duration);
+			Py_CLEAR(result);
+			break;
+		}
+		Py_DECREF(duration);
 	}
 
 	freeTitleList(tList);
