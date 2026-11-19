@@ -1,4 +1,4 @@
-from Screens.AudioSelection import AudioSelection
+from Screens.AudioSelection import AudioSelection, PAGE_AUDIO
 from Tools.ISO639 import LanguageCodes
 
 from . import _
@@ -6,8 +6,7 @@ from . import _
 
 class BlurayAudioSelection(AudioSelection):
 	def __init__(self, session, infobar, languages, codecs):
-		page = 'audio'
-		AudioSelection.__init__(self, session, infobar, page)
+		AudioSelection.__init__(self, session, infobar, PAGE_AUDIO)
 		self.skinName = ['BlurayAudioSelection', 'AudioSelection']
 		self.languages = languages
 		self.codecs = codecs
@@ -15,6 +14,8 @@ class BlurayAudioSelection(AudioSelection):
 
 	def fillList(self, arg=None):
 		AudioSelection.fillList(self, arg)
+		if self.settings.menupage.value != PAGE_AUDIO:
+			return
 		service = self.session.nav.getCurrentService()
 		audio = service and service.audioTracks()
 		n = audio and audio.getNumberOfTracks() or 0
