@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 13:46+0100\n"
+"POT-Creation-Date: 2026-12-28 15:39+0100\n"
 "PO-Revision-Date: 2018-06-25 23:03+0200\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -26,11 +26,19 @@ msgstr "%d. Durée %d:%02d:%02d %d chapitres"
 msgid "AACS key database found: %s"
 msgstr ""
 
-#, python-format
-msgid "AACS key database is missing or unreadable: %s"
+msgid "AACS key database is missing or unreadable."
 msgstr ""
 
-msgid "AACS support is disabled. Open Settings with the blue button."
+msgid "AACS support is disabled in the settings."
+msgstr ""
+
+msgid "About Blu-ray player"
+msgstr ""
+
+msgid "Author"
+msgstr ""
+
+msgid "Automatic"
 msgstr ""
 
 msgid "Blu-ray player"
@@ -42,18 +50,32 @@ msgstr ""
 msgid "Blu-ray region"
 msgstr ""
 
+msgid "Blu-ray service of Enigma2"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Contributors"
+msgstr ""
+
 #, python-format
 msgid "Copy your legally obtained KEYDB.cfg to: %s"
 msgstr ""
 
-#, python-format
-msgid "Database information: %s"
+msgid "Czech"
 msgstr ""
 
 msgid "Disc and menu language"
 msgstr ""
 
+msgid "Dutch"
+msgstr ""
+
 msgid "Enable AACS support"
+msgstr ""
+
+msgid "English"
 msgstr ""
 
 msgid "Error in reading titles..."
@@ -62,13 +84,55 @@ msgstr "Erreur lors de la lecture des titres…"
 msgid "Exit"
 msgstr "Quitter"
 
+msgid "French"
+msgstr ""
+
+msgid "German"
+msgstr ""
+
+msgid "Hungarian"
+msgstr ""
+
+msgid "Info"
+msgstr ""
+
+msgid "Italian"
+msgstr ""
+
+msgid "License"
+msgstr ""
+
 msgid "Ok"
 msgstr "Ok"
+
+msgid "Playback"
+msgstr ""
 
 msgid "Please select the blu-ray disc"
 msgstr "Merci de choisir un disque blu-ray"
 
+msgid "Polish"
+msgstr ""
+
+msgid "Portuguese"
+msgstr ""
+
 msgid "Preferred audio language"
+msgstr ""
+
+msgid "Region A"
+msgstr ""
+
+msgid "Region B"
+msgstr ""
+
+msgid "Region C"
+msgstr ""
+
+msgid "Romanian"
+msgstr ""
+
+msgid "Russian"
 msgstr ""
 
 msgid "Select the audio track to use when playback starts."
@@ -83,11 +147,32 @@ msgstr ""
 msgid "Settings"
 msgstr ""
 
+msgid "Slovak"
+msgstr ""
+
+msgid "Source code"
+msgstr ""
+
+msgid "Spanish"
+msgstr ""
+
 msgid "Stop playing this movie?"
 msgstr "Arrêter la lecture du film?"
+
+msgid "Turkish"
+msgstr ""
+
+msgid "Use Enigma2 language settings"
+msgstr ""
 
 msgid "Use a user-provided AACS key database for protected Blu-ray discs."
 msgstr ""
 
+msgid "Version"
+msgstr ""
+
 msgid "Watch blu-ray discs in folder or iso"
 msgstr "Regarder des disques blu-ray dans le dossier ou iso"
+
+msgid "m2ts files of the disc"
+msgstr ""

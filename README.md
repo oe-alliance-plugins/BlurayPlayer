@@ -15,11 +15,11 @@
 Plays Blu-ray discs, folders and ISO images on Enigma2 receivers.
 
 **Key features**
-- **Sources:** discs in a drive, Blu-ray folders and local ISO images
+- **Sources:** discs in a drive, Blu-ray folders and local ISO images (`.iso`, `.img`, `.nrg`)
 - **Titles:** list of the titles with duration and chapters, the main title comes first
 - **Movie list:** OK on a Blu-ray folder or ISO image opens the title selection
 - **Languages:** preferred language for disc, menu and audio, player region
-- **AACS:** optional support for protected discs with your own key database `KEYDB.cfg` (off by default, the plugin does not contain or download keys)
+- **AACS:** optional support for protected discs with your own key database `KEYDB.cfg` in `/media/hdd/aacs/` or `/etc/xdg/aacs/` (off by default, the plugin does not contain or download keys, [information](https://fvonline-db.bplaced.net/)); only on images whose Enigma2 plays Blu-ray discs itself (openATV, OpenSPA)
 
 **Needs:** `libbluray`, `libudfread`, `libaacs` for protected discs
 

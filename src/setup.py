@@ -11,7 +11,7 @@ setup(name='enigma2-plugin-extensions-blurayplayer',
        description='Play Blu-ray discs, folders and ISO images',
        package_dir={pkg: 'BlurayPlayer'},
        packages=[pkg],
-       package_data={pkg: ['*.png', 'locale/*/LC_MESSAGES/*.mo']},
+       package_data={pkg: ['*.png', '*.xml', 'locale/*/LC_MESSAGES/*.mo']},
        ext_modules=[Extension(pkg + '.blurayinfo', sources=['BlurayPlayer/blurayinfo.c'], libraries=['bluray', 'udfread'])],
        cmdclass=setup_translate.cmdclass,  # for translation
       )

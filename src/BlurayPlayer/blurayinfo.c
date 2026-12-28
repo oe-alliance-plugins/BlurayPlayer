@@ -44,7 +44,7 @@ typedef struct {
 } VALUE_MAP;
 
 /* Codec map see in enigma pmtparse and servicedvb */
-const VALUE_MAP codec_map[] = {
+static const VALUE_MAP codec_map[] = {
 	{0x01, "MPEG-1 Video"},
 	{0x02, "MPEG-2 Video"},
 	{0x03, "MPEG"},
@@ -59,7 +59,6 @@ const VALUE_MAP codec_map[] = {
 	{0xa1, "AC3"},
 	{0xa2, "DTS"},
 	{0xea, "MPEG"},
-	{0x1b, "???"},
 	{0x90, "Presentation Graphics"},
 	{0x91, "Interactive Graphics"},
 	{0x92, "Text Subtitle"},
@@ -141,6 +140,19 @@ static void applyPlayerSettings(BLURAY *bd, const char *menu_lang,
 		bd_set_player_setting(bd, BLURAY_PLAYER_SETTING_REGION_CODE, region);
 }
 
+/* A title that cannot be read is left out, returns 0 only with a Python error */
+static int addTitle(BLURAY *bd, int title_id, titlelist *tList, int *pos)
+{
+	BLURAY_TITLE_INFO *ti = bd_get_title_info(bd, title_id, 0);
+	if (!ti)
+		return 1;
+	tList[*pos].title_id = title_id;
+	if (storeInfo(ti, tList, *pos))
+		(*pos)++;
+	bd_free_title_info(ti);
+	return !PyErr_Occurred();
+}
+
 static int parseInfo(const char *bd_path, const char *keyfile, titlelist *tList,
 		const char *menu_lang, const char *audio_lang, const char *country, int region)
 {
@@ -159,37 +171,21 @@ static int parseInfo(const char *bd_path, const char *keyfile, titlelist *tList,
 		goto fail;
 	}
 	int main_title = bd_get_main_title(bd);
-	if (main_title >= 0 && main_title < title_count) {
-		BLURAY_TITLE_INFO *ti = bd_get_title_info(bd, main_title, 0);
-		tList[pos].title_id = main_title;
-		int stored = storeInfo(ti, tList, pos);
-		if (ti)
-			bd_free_title_info(ti);
-		if (!stored)
-			goto fail;
-		pos++;
-	}
+	if (main_title >= 0 && main_title < title_count && !addTitle(bd, main_title, tList, &pos))
+		goto fail;
 
 	for (ii = 0; ii < title_count && pos < MAX_TITLE_ENTRIES; ii++) {
-		if (ii == main_title)
-			continue;
-		BLURAY_TITLE_INFO *ti = bd_get_title_info(bd, ii, 0);
-		tList[pos].title_id = ii;
-		int stored = storeInfo(ti, tList, pos);
-		if (ti)
-			bd_free_title_info(ti);
-		if (!stored)
+		if (ii != main_title && !addTitle(bd, ii, tList, &pos))
 			goto fail;
-		pos++;
 	}
 
-	ret = 1;
+	ret = pos > 0;
 fail:
 	bd_close(bd);
 	return ret;
 }
 
-titlelist *newTitleList(void)
+static titlelist *newTitleList(void)
 {
 	titlelist *tList = calloc(MAX_TITLE_ENTRIES, sizeof(titlelist));
 	if (!tList)
@@ -197,7 +193,7 @@ titlelist *newTitleList(void)
 	return tList;
 }
 
-void freeTitleList(titlelist *tList)
+static void freeTitleList(titlelist *tList)
 {
 	if (tList) {
 		for (int i = 0; i < MAX_TITLE_ENTRIES; i++) {
@@ -209,7 +205,7 @@ void freeTitleList(titlelist *tList)
 	free(tList);
 }
 
-PyObject *_getTitles(PyObject *self, PyObject *args)
+static PyObject *_getTitles(PyObject *self, PyObject *args)
 {
 	titlelist *tList;
 	int i;
@@ -299,9 +295,9 @@ static int parseChapters(const char *bd_path, const char *keyfile, titlelist *tL
 		}
 
 		for (ii = 0; ii < chapter_count; ii++) {
-			uint64_t chaper_time = ti->chapters[ii].start;
-			if (chaper_time > start_time && chaper_time < end_time)
-				tList[pos++].duration = chaper_time - start_time;
+			uint64_t chapter_time = ti->chapters[ii].start;
+			if (chapter_time > start_time && chapter_time < end_time)
+				tList[pos++].duration = chapter_time - start_time;
 		}
 	}
 	tList[pos].duration = UINT64_MAX;
@@ -313,7 +309,7 @@ fail:
 	return ret;
 }
 
-PyObject *_getChapters(PyObject *self, PyObject *args)
+static PyObject *_getChapters(PyObject *self, PyObject *args)
 {
 	titlelist *tList;
 	int i, c;
@@ -402,7 +398,7 @@ static int blurayDir(const char *path)
 	return ret;
 }
 
-PyObject *_isBluray(PyObject *self, PyObject *args)
+static PyObject *_isBluray(PyObject *self, PyObject *args)
 {
 	int ret = 0;
 	char *s;
@@ -428,26 +424,15 @@ static PyMethodDef blurayinfo_funcs[] = {
 	{NULL, NULL, 0, NULL}
 };
 
-#if PY_MAJOR_VERSION >= 3
-
 static struct PyModuleDef moduledef =
 {
-    PyModuleDef_HEAD_INIT,
-    "blurayinfo", "Get info from bluray disc",
-    -1,
-    blurayinfo_funcs
+	PyModuleDef_HEAD_INIT,
+	"blurayinfo", "Get info from bluray disc",
+	-1,
+	blurayinfo_funcs
 };
 
 PyMODINIT_FUNC PyInit_blurayinfo(void)
 {
-    return PyModule_Create(&moduledef);
+	return PyModule_Create(&moduledef);
 }
-
-#else
-
-void initblurayinfo(void)
-{
-	Py_InitModule("blurayinfo", blurayinfo_funcs);
-}
-
-#endif

@@ -1,0 +1,8 @@
+<setupxml>
+	<setup key="BlurayPlayer" title="Blu-ray player settings">
+		<item level="0" text="Disc and menu language" description="Select the language used for localized video, menus and subtitles.">config.plugins.blurayplayer.disc_language</item>
+		<item level="0" text="Preferred audio language" description="Select the audio track to use when playback starts.">config.plugins.blurayplayer.audio_language</item>
+		<item level="0" text="Blu-ray region" description="Select the player region reported to the disc.">config.plugins.blurayplayer.region</item>
+		<item level="0" text="Enable AACS support" description="Use a user-provided AACS key database for protected Blu-ray discs." conditional="self.hasAacs">config.plugins.blurayplayer.enable_aacs</item>
+	</setup>
+</setupxml>

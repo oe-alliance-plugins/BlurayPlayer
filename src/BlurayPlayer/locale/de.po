@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: enigma-plugin 1.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 13:46+0100\n"
+"POT-Creation-Date: 2026-12-28 15:39+0100\n"
 "PO-Revision-Date: 2016-03-22 11:27+0100\n"
 "Last-Translator: madieatv <madie1@gmx.de>\n"
 "Language-Team: Taapat <taapat@gmail.com>\n"
@@ -12,7 +12,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 "X-Generator: Poedit 1.8.7\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #, python-format
 msgid "%d. Duration %d:%02d:%02d %d chapters"
@@ -20,70 +20,155 @@ msgstr "%d. Dauer %d:%02d:%02d %d Kapitel"
 
 #, python-format
 msgid "AACS key database found: %s"
-msgstr ""
+msgstr "AACS-Schlüsseldatenbank gefunden: %s"
 
-#, python-format
-msgid "AACS key database is missing or unreadable: %s"
-msgstr ""
+msgid "AACS key database is missing or unreadable."
+msgstr "AACS-Schlüsseldatenbank fehlt oder ist nicht lesbar."
 
-msgid "AACS support is disabled. Open Settings with the blue button."
-msgstr ""
+msgid "AACS support is disabled in the settings."
+msgstr "AACS ist in den Einstellungen ausgeschaltet."
+
+msgid "About Blu-ray player"
+msgstr "Über Blu-ray-Player"
+
+msgid "Author"
+msgstr "Autor"
+
+msgid "Automatic"
+msgstr "Automatisch"
 
 msgid "Blu-ray player"
-msgstr "Bluray Player"
+msgstr "Blu-ray-Player"
 
 msgid "Blu-ray player settings"
-msgstr ""
+msgstr "Einstellungen Blu-ray-Player"
 
 msgid "Blu-ray region"
-msgstr ""
+msgstr "Blu-ray-Region"
+
+msgid "Blu-ray service of Enigma2"
+msgstr "Blu-ray-Dienst von Enigma2"
+
+msgid "Close"
+msgstr "Schließen"
+
+msgid "Contributors"
+msgstr "Mitwirkende"
 
 #, python-format
 msgid "Copy your legally obtained KEYDB.cfg to: %s"
-msgstr ""
+msgstr "Die eigene, legal erworbene KEYDB.cfg hierhin kopieren: %s"
 
-#, python-format
-msgid "Database information: %s"
-msgstr ""
+msgid "Czech"
+msgstr "Tschechisch"
 
 msgid "Disc and menu language"
-msgstr ""
+msgstr "Sprache für Disc und Menüs"
+
+msgid "Dutch"
+msgstr "Niederländisch"
 
 msgid "Enable AACS support"
-msgstr ""
+msgstr "AACS verwenden"
+
+msgid "English"
+msgstr "Englisch"
 
 msgid "Error in reading titles..."
-msgstr "Fehler beim Lesen...."
+msgstr "Fehler beim Lesen der Titel..."
 
 msgid "Exit"
 msgstr "Beenden"
 
+msgid "French"
+msgstr "Französisch"
+
+msgid "German"
+msgstr "Deutsch"
+
+msgid "Hungarian"
+msgstr "Ungarisch"
+
+msgid "Info"
+msgstr "Info"
+
+msgid "Italian"
+msgstr "Italienisch"
+
+msgid "License"
+msgstr "Lizenz"
+
 msgid "Ok"
 msgstr "OK"
 
+msgid "Playback"
+msgstr "Wiedergabe"
+
 msgid "Please select the blu-ray disc"
-msgstr ""
+msgstr "Blu-ray auswählen"
+
+msgid "Polish"
+msgstr "Polnisch"
+
+msgid "Portuguese"
+msgstr "Portugiesisch"
 
 msgid "Preferred audio language"
-msgstr ""
+msgstr "Bevorzugte Tonsprache"
+
+msgid "Region A"
+msgstr "Region A"
+
+msgid "Region B"
+msgstr "Region B"
+
+msgid "Region C"
+msgstr "Region C"
+
+msgid "Romanian"
+msgstr "Rumänisch"
+
+msgid "Russian"
+msgstr "Russisch"
 
 msgid "Select the audio track to use when playback starts."
-msgstr ""
+msgstr "Die Tonspur, mit der die Wiedergabe beginnt."
 
 msgid "Select the language used for localized video, menus and subtitles."
-msgstr ""
+msgstr "Die Sprache für angepasste Filmfassungen, Menüs und Untertitel."
 
 msgid "Select the player region reported to the disc."
-msgstr ""
+msgstr "Die Region, mit der sich der Player bei der Disc meldet."
 
 msgid "Settings"
-msgstr ""
+msgstr "Einstellungen"
+
+msgid "Slovak"
+msgstr "Slowakisch"
+
+msgid "Source code"
+msgstr "Quellcode"
+
+msgid "Spanish"
+msgstr "Spanisch"
 
 msgid "Stop playing this movie?"
 msgstr "Abspielen beenden?"
 
+msgid "Turkish"
+msgstr "Türkisch"
+
+msgid "Use Enigma2 language settings"
+msgstr "Einstellung von Enigma2 verwenden"
+
 msgid "Use a user-provided AACS key database for protected Blu-ray discs."
-msgstr ""
+msgstr "Eine eigene AACS-Schlüsseldatenbank für geschützte Blu-rays verwenden."
+
+msgid "Version"
+msgstr "Version"
 
 msgid "Watch blu-ray discs in folder or iso"
-msgstr ""
+msgstr "Blu-rays von Disc, aus Ordnern oder ISO-Dateien abspielen"
+
+msgid "m2ts files of the disc"
+msgstr "m2ts-Dateien der Disc"

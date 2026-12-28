@@ -1,64 +1,40 @@
-from Screens.AudioSelection import AudioSelection, PAGE_AUDIO
+from Screens.AudioSelection import PAGE_AUDIO, AudioSelection
 from Tools.ISO639 import LanguageCodes
 
 from . import _
+from .BlurayHelper import blurayHelper
 
 
 class BlurayAudioSelection(AudioSelection):
-	def __init__(self, session, infobar, languages, codecs):
+	def __init__(self, session, infobar, title):
+		self.blurayTitle = title
 		AudioSelection.__init__(self, session, infobar, PAGE_AUDIO)
-		self.skinName = ['BlurayAudioSelection', 'AudioSelection']
-		self.languages = languages
-		self.codecs = codecs
-		self.codecs.append('')
+		self.skinName = ["BlurayAudioSelection", "AudioSelection"]
+
+	def changeAudio(self, audio):
+		# Enigma2 seeks back to the position after the change, but not with a bluray:// service: the movie would jump
+		# to the end of the buffered data.
+		service = self.session.nav.getCurrentService()
+		tracks = service and service.audioTracks()
+		seek = service.seek() if tracks and blurayHelper.hasBlurayService and tracks.getCurrentTrack() != int(audio) else None
+		error, position = seek.getPlayPosition() if seek else (1, 0)
+		AudioSelection.changeAudio(self, audio)
+		if not error:
+			seek.seekTo(position)
 
 	def fillList(self, arg=None):
 		AudioSelection.fillList(self, arg)
-		if self.settings.menupage.value != PAGE_AUDIO:
-			return
 		service = self.session.nav.getCurrentService()
 		audio = service and service.audioTracks()
-		n = audio and audio.getNumberOfTracks() or 0
-
-		if n > 0:
+		if audio and self.settings.menupage.value == PAGE_AUDIO:
+			# The service knows no language for some tracks, use the one of the disc.
+			languages = blurayHelper.getTrackLanguages(audio, self.blurayTitle)
+			index = self["streams"].getIndex()
 			streams = []
-			selectedidx = 0
-			selectedAudio = audio.getCurrentTrack()
-			lang_len = len(self.languages)
-			lang_dif = lang_len - n
-			li = 0
-
-			for x in range(n):
-				number = str(x + 1)
-				i = audio.getTrackInfo(x)
-				languages = i.getLanguage().split('/')
-				description = i.getDescription() or ''
-				selected = ''
-				language = ''
-
-				if lang_dif and description:
-					while li < lang_len and self.codecs[li] != description:
-						li += 1
-				if li >= lang_len:
-					li = x
-				else:
-					if not languages[0]:
-						languages[0] = self.languages[li]
-					li += 1
-
-				if selectedAudio == x:
-					selected = 'X'
-					selectedidx = x
-
-				for lang in languages:
-					if language:
-						language += ' / '
-					if lang in LanguageCodes:
-						language += _(LanguageCodes[lang][0])
-					elif lang != 'und':
-						language += lang
-
-				streams.append((x, '', number, description, language, selected))
-
-			self['streams'].list = streams
-			self['streams'].setIndex(selectedidx)
+			for stream in self["streams"].list:
+				code = languages[stream[0]] if isinstance(stream[0], int) and stream[0] < len(languages) else ""
+				if code and not audio.getTrackInfo(stream[0]).getLanguage():
+					stream = stream[:4] + (_(LanguageCodes[code][0]) if code in LanguageCodes else code,) + stream[5:]
+				streams.append(stream)
+			self["streams"].list = streams
+			self["streams"].setIndex(index)
