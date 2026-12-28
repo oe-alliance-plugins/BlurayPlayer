@@ -7,46 +7,87 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2016-12-21 19:03+0200\n"
+"POT-Creation-Date: 2026-12-28 13:46+0100\n"
 "PO-Revision-Date: 2018-06-25 23:03+0200\n"
+"Last-Translator: \n"
 "Language-Team: \n"
+"Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Generator: Poedit 2.0.8\n"
-"Last-Translator: \n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
-"Language: fr\n"
 
-#: BlurayUi.py:194
 #, python-format
 msgid "%d. Duration %d:%02d:%02d %d chapters"
 msgstr "%d. Durée %d:%02d:%02d %d chapitres"
 
-#: BlurayUi.py:134 plugin.py:20
+#, python-format
+msgid "AACS key database found: %s"
+msgstr ""
+
+#, python-format
+msgid "AACS key database is missing or unreadable: %s"
+msgstr ""
+
+msgid "AACS support is disabled. Open Settings with the blue button."
+msgstr ""
+
 msgid "Blu-ray player"
 msgstr "Lecteur Blu-ray"
 
-#: BlurayUi.py:204
+msgid "Blu-ray player settings"
+msgstr ""
+
+msgid "Blu-ray region"
+msgstr ""
+
+#, python-format
+msgid "Copy your legally obtained KEYDB.cfg to: %s"
+msgstr ""
+
+#, python-format
+msgid "Database information: %s"
+msgstr ""
+
+msgid "Disc and menu language"
+msgstr ""
+
+msgid "Enable AACS support"
+msgstr ""
+
 msgid "Error in reading titles..."
 msgstr "Erreur lors de la lecture des titres…"
 
-#: BlurayUi.py:140 BlurayPlayerDirBrowser.py:18
 msgid "Exit"
 msgstr "Quitter"
 
-#: BlurayUi.py:141 BlurayPlayerDirBrowser.py:19
 msgid "Ok"
 msgstr "Ok"
 
-#: BlurayPlayerDirBrowser.py:29
 msgid "Please select the blu-ray disc"
 msgstr "Merci de choisir un disque blu-ray"
 
-#: BlurayUi.py:52
+msgid "Preferred audio language"
+msgstr ""
+
+msgid "Select the audio track to use when playback starts."
+msgstr ""
+
+msgid "Select the language used for localized video, menus and subtitles."
+msgstr ""
+
+msgid "Select the player region reported to the disc."
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
 msgid "Stop playing this movie?"
 msgstr "Arrêter la lecture du film?"
 
-#: plugin.py:21
+msgid "Use a user-provided AACS key database for protected Blu-ray discs."
+msgstr ""
+
 msgid "Watch blu-ray discs in folder or iso"
 msgstr "Regarder des disques blu-ray dans le dossier ou iso"

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: BluerayPlayer git151+51a8269-r1_cortexa15hf-neon-vfpv4\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2023-12-11 18:06+0200\n"
+"POT-Creation-Date: 2026-12-28 13:46+0100\n"
 "PO-Revision-Date: 2023-12-09 18:32+0100\n"
 "Last-Translator: Dario Croci <spaeleus@croci.org>\n"
 "Language-Team: Dario Croci <spaeleus@croci.org>\n"
@@ -20,8 +20,39 @@ msgstr ""
 msgid "%d. Duration %d:%02d:%02d %d chapters"
 msgstr "%d. Durata %d:%02d:%02d %d capitoli"
 
+#, python-format
+msgid "AACS key database found: %s"
+msgstr ""
+
+#, python-format
+msgid "AACS key database is missing or unreadable: %s"
+msgstr ""
+
+msgid "AACS support is disabled. Open Settings with the blue button."
+msgstr ""
+
 msgid "Blu-ray player"
 msgstr "Blu-ray player"
+
+msgid "Blu-ray player settings"
+msgstr ""
+
+msgid "Blu-ray region"
+msgstr ""
+
+#, python-format
+msgid "Copy your legally obtained KEYDB.cfg to: %s"
+msgstr ""
+
+#, python-format
+msgid "Database information: %s"
+msgstr ""
+
+msgid "Disc and menu language"
+msgstr ""
+
+msgid "Enable AACS support"
+msgstr ""
 
 msgid "Error in reading titles..."
 msgstr "Errore in lettura titoli..."
@@ -35,8 +66,26 @@ msgstr "OK"
 msgid "Please select the blu-ray disc"
 msgstr "Selezionare il disco blu-ray"
 
+msgid "Preferred audio language"
+msgstr ""
+
+msgid "Select the audio track to use when playback starts."
+msgstr ""
+
+msgid "Select the language used for localized video, menus and subtitles."
+msgstr ""
+
+msgid "Select the player region reported to the disc."
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
 msgid "Stop playing this movie?"
 msgstr "Arrestare la riproduzione?"
+
+msgid "Use a user-provided AACS key database for protected Blu-ray discs."
+msgstr ""
 
 msgid "Watch blu-ray discs in folder or iso"
 msgstr "Riprodurre dischi blu-ray in directory o iso"

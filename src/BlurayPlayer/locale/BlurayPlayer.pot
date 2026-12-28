@@ -1,0 +1,92 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the BlurayPlayer package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: BlurayPlayer\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 13:46+0100\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#, python-format
+msgid "%d. Duration %d:%02d:%02d %d chapters"
+msgstr ""
+
+#, python-format
+msgid "AACS key database found: %s"
+msgstr ""
+
+#, python-format
+msgid "AACS key database is missing or unreadable: %s"
+msgstr ""
+
+msgid "AACS support is disabled. Open Settings with the blue button."
+msgstr ""
+
+msgid "Blu-ray player"
+msgstr ""
+
+msgid "Blu-ray player settings"
+msgstr ""
+
+msgid "Blu-ray region"
+msgstr ""
+
+#, python-format
+msgid "Copy your legally obtained KEYDB.cfg to: %s"
+msgstr ""
+
+#, python-format
+msgid "Database information: %s"
+msgstr ""
+
+msgid "Disc and menu language"
+msgstr ""
+
+msgid "Enable AACS support"
+msgstr ""
+
+msgid "Error in reading titles..."
+msgstr ""
+
+msgid "Exit"
+msgstr ""
+
+msgid "Ok"
+msgstr ""
+
+msgid "Please select the blu-ray disc"
+msgstr ""
+
+msgid "Preferred audio language"
+msgstr ""
+
+msgid "Select the audio track to use when playback starts."
+msgstr ""
+
+msgid "Select the language used for localized video, menus and subtitles."
+msgstr ""
+
+msgid "Select the player region reported to the disc."
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Stop playing this movie?"
+msgstr ""
+
+msgid "Use a user-provided AACS key database for protected Blu-ray discs."
+msgstr ""
+
+msgid "Watch blu-ray discs in folder or iso"
+msgstr ""

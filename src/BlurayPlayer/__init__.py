@@ -6,6 +6,10 @@ from Components.config import ConfigSelection, ConfigSubsection, ConfigYesNo, co
 from Tools.Directories import resolveFilename, SCOPE_PLUGINS
 
 
+__version__ = "1.1"
+
+PluginLanguageDomain = "BlurayPlayer"
+
 AACS_KEYDB_PATHS = (
 	'/media/hdd/aacs/KEYDB.cfg',
 	'/etc/xdg/aacs/KEYDB.cfg',
@@ -118,12 +122,12 @@ def getRegionCode():
 
 def localeInit():
 	environ['LANGUAGE'] = language.getLanguage()[:2]
-	bindtextdomain('BlurayPlayer', resolveFilename(SCOPE_PLUGINS,
+	bindtextdomain(PluginLanguageDomain, resolveFilename(SCOPE_PLUGINS,
 			'Extensions/BlurayPlayer/locale'))
 
 
 def _(txt):
-	t = dgettext('BlurayPlayer', txt)
+	t = dgettext(PluginLanguageDomain, txt)
 	if t == txt:
 		t = gettext(txt)
 	return t
