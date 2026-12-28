@@ -262,7 +262,7 @@ PyObject *_getTitles(PyObject *self, PyObject *args)
 static int parseChapters(const char *bd_path, const char *keyfile, titlelist *tList, int title_id, int clip_id)
 {
 	int ii, ret = 0, pos = 0;
-	uint64_t start_time = 2000000, end_time = 0;
+	uint64_t start_time = 0, end_time = 0;
 
 	BLURAY *bd = bd_open(bd_path, keyfile);
 	if (!bd) {
@@ -292,16 +292,16 @@ static int parseChapters(const char *bd_path, const char *keyfile, titlelist *tL
 		for (ii = 0; ii < chapter_count; ii++)
 			tList[pos++].duration = ti->chapters[ii].start;
 	} else {
+		/* Chapters inside of this clip, relative to its start */
 		for (ii = 0; ii <= clip_id; ii++) {
-			if (end_time)
-				start_time += end_time;
+			start_time = end_time;
 			end_time += ti->clips[ii].out_time - ti->clips[ii].in_time;
 		}
 
 		for (ii = 0; ii < chapter_count; ii++) {
 			uint64_t chaper_time = ti->chapters[ii].start;
-			if (chaper_time > start_time && chaper_time <= end_time)
-				tList[pos++].duration = chaper_time;
+			if (chaper_time > start_time && chaper_time < end_time)
+				tList[pos++].duration = chaper_time - start_time;
 		}
 	}
 	tList[pos].duration = UINT64_MAX;

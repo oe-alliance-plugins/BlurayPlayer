@@ -1,6 +1,7 @@
 from __future__ import print_function
 
 import os
+from bisect import insort
 
 from enigma import eServiceReference, eTimer, getDesktop, iPlayableService
 from Components.ActionMap import ActionMap
@@ -14,13 +15,18 @@ from Components.Sources.StaticText import StaticText
 from Screens.InfoBar import InfoBar, MoviePlayer
 from Screens.MessageBox import MessageBox
 from Screens.Screen import Screen
-from Tools.BoundFunction import boundFunction
 from Tools.Directories import resolveFilename, SCOPE_PLUGINS
 from Tools.LoadPixmap import LoadPixmap
 
 from . import (AACS_KEYDB_PATHS, _, findAacsKeyDb, getAudioLanguage,
 		getCountryCode, getDiscLanguage, getRegionCode, normalizeLanguage)
 from . import blurayinfo
+
+try:
+	from Screens.InfoBarGenerics import delResumePoint
+except ImportError:  # OpenViX, OpenBh
+	from Screens.InfoBarGenerics import resumePointsInstance
+	delResumePoint = resumePointsInstance.delResumePoint
 
 
 try:
@@ -31,8 +37,17 @@ except NameError:
 		return int(value)
 
 
+try:
+	from Components.SystemInfo import BoxInfo
+	# Only the enigma2 of openATV can play bluray:// services
+	hasBlurayService = BoxInfo.getItem('distro') == 'openatv'
+except ImportError:
+	hasBlurayService = False
+
+
 class BlurayPlayer(MoviePlayer):
-	def __init__(self, session, service, cur, playnext):
+	def __init__(self, session, service, cur, playnext, clip=-1):
+		self.chapters = []
 		MoviePlayer.__init__(self, session, service)
 		self.skinName = ['BlurayPlayer', 'MoviePlayer']
 		self.servicelist = InfoBar.instance and InfoBar.instance.servicelist
@@ -41,7 +56,7 @@ class BlurayPlayer(MoviePlayer):
 			})
 		self.cur = cur
 		self.playnext = playnext
-		self.chapters = []
+		self.clip = clip  # Number of the m2ts file, -1: the whole title
 		self.audioSelectTimer = eTimer()
 		self.audioSelectTimer.callback.append(self.selectPreferredAudio)
 		self.audioSelectAttempts = 0
@@ -51,13 +66,20 @@ class BlurayPlayer(MoviePlayer):
 		service = self.session.nav.getCurrentService()
 		if service is not None and self.cur[4] > 2:
 			try:
-				keyfile = self.cur[8] if len(self.cur) > 8 else None
-				for chapter in blurayinfo.getChapters(self.cur[7], self.cur[5], self.playnext, keyfile):
+				keyfile = self.cur[7] if len(self.cur) > 7 else None
+				for chapter in blurayinfo.getChapters(self.cur[6], self.cur[5], self.clip, keyfile):
 					self.chapters.append(long(chapter))
 					self.addMark((long(chapter), self.CUT_TYPE_MARK))
 			except Exception as e:
 				print('[BlurayPlayer] error in add chapters', e)
 		self.audioSelectTimer.start(750, True)
+
+	def downloadCuesheet(self):
+		# A bluray:// service has no cue sheet, enigma2 empties the list after the start
+		MoviePlayer.downloadCuesheet(self)
+		for chapter in self.chapters:
+			if (chapter, self.CUT_TYPE_MARK) not in self.cut_list:
+				insort(self.cut_list, (chapter, self.CUT_TYPE_MARK))
 
 	def blurayseekableStatusChanged(self):
 		self.audioSelectAttempts = 0
@@ -129,6 +151,9 @@ class BlurayPlayer(MoviePlayer):
 			return
 		if not playing:
 			return
+		ref = self.session.nav.getCurrentlyPlayingServiceOrGroup()
+		if ref:
+			delResumePoint(ref)
 		if self.playnext > 0:
 			self.handleLeave('playnext')
 		else:
@@ -229,6 +254,10 @@ class BlurayMain(Screen):
 		self['thumbnail'] = Pixmap()
 		self.Timer = eTimer()
 		self.Timer.timeout.callback.append(self.enableCloseScreen)
+		self.mountChecks = 5
+		self.mountTimer = eTimer()
+		self.mountTimer.callback.append(self.checkMount)
+		self.onClose.append(self.mountTimer.stop)
 		self.Console = Console()
 		self.onLayoutFinish.append(self.LayoutFinish)
 
@@ -236,38 +265,41 @@ class BlurayMain(Screen):
 		if self.res[-4:].lower() != '.iso':
 			self.OpenDisc()
 		else:
-			iso_path = self.res.replace(' ', r'\ ')
-			self.res = '/media/Bluray_%s' % os.path.splitext(
-					iso_path.replace(r'\ ', ''))[0].rsplit('/', 1)[1]
+			self.isoPath = self.res
+			isoName = os.path.splitext(os.path.basename(self.isoPath))[0]
+			# The service reference uses "?" as separator
+			self.res = os.path.join('/media', 'Bluray_%s' % isoName.replace(' ', '').replace('?', ''))
 			if os.path.exists(self.res):
-				self.Console.ePopen('umount -f %s' % self.res)
+				self.Console.ePopen(('/bin/umount', '/bin/umount', '-l', self.res), self.mountIso)
 			else:
 				try:
 					os.mkdir(self.res)
 				except Exception as e:
 					print('[BlurayPlayer] Cannot create', self.res, e)
-			self.Console.ePopen('mount -r %s -t udf %s' % (iso_path, self.res),
-					self.mountIsoCallback, 0)
+				self.mountIso()
+
+	def mountIso(self, *args):
+		self.Console.ePopen(('/bin/mount', '/bin/mount', '-r', '-t', 'udf', self.isoPath, self.res),
+				self.mountIsoCallback)
 
 	def mountIsoCallback(self, result, retval, extra_args):
-		remount = extra_args
-		if remount != 0 and len(remount) != 0:
-			del self.remountTimer
-		if os.path.isdir(os.path.join(self.res, 'BDMV/STREAM/')):
-			self.OpenDisc()
-		elif remount < 5:
-			remount += 1
-			self.remountTimer = eTimer()
-			self.remountTimer.timeout.callback.append(boundFunction(
-					self.mountIsoCallback, None, None, remount))
-			self.remountTimer.start(1000, False)
+		if retval:
+			print('[BlurayPlayer] Cannot mount', self.res, retval, result)
+			self.mountChecks = 0
+		self.checkMount()
+
+	def checkMount(self):
+		if self.mountChecks and not os.path.isdir(os.path.join(self.res, 'BDMV', 'STREAM')):
+			self.mountChecks -= 1
+			self.mountTimer.start(1000, True)
 		else:
-			self.Exit()
+			# Without a mounted disc the list shows the error
+			self.OpenDisc()
 
 	def OpenDisc(self):
 		content = []
 		self.aacsKeyFile = None
-		if os.path.isdir(os.path.join(self.res, 'AACS')):
+		if hasBlurayService and os.path.isdir(os.path.join(self.res, 'AACS')):
 			if not config.plugins.blurayplayer.enable_aacs.value:
 				content.append((_('AACS support is disabled. Open Settings with the blue button.'),
 						[None], None, None, 0, 0))
@@ -368,18 +400,25 @@ class BlurayMain(Screen):
 	def Ok(self):
 		current = self['list'].getCurrent()
 		if current and current[1] and current[1][0]:
-			servicePath = 'bluray://%s?title=%d' % (self.res, current[5])
-			if self.aacsKeyFile:
-				servicePath += '&keyfile=%s' % self.aacsKeyFile
-			servicePath += '&menu=%s&audio=%s&country=%s&region=%d' % (
-					getDiscLanguage(), getAudioLanguage(), getCountryCode(), getRegionCode())
+			if hasBlurayService:
+				clip = playnext = -1
+				servicePath = 'bluray://%s?title=%d' % (self.res, current[5])
+				if self.aacsKeyFile:
+					servicePath += '&keyfile=%s' % self.aacsKeyFile
+				servicePath += '&menu=%s&audio=%s&country=%s&region=%d' % (
+						getDiscLanguage(), getAudioLanguage(), getCountryCode(), getRegionCode())
+			else:
+				# Play the m2ts files of the title one after the other
+				clip = self.playnext
+				playnext = self.playnext = (clip + 1) % len(current[1])
+				servicePath = os.path.join(self.res, 'BDMV', 'STREAM', current[1][clip] + '.m2ts')
 			ref = eServiceReference(3, 0, servicePath)
 			ref.setName('%s - %d' % (self.name, current[5] + 1))
 			self.Timer.start(20000, True)
 			current += (self.res, self.aacsKeyFile)
 			self.session.openWithCallback(self.MoviePlayerCallback,
 					BlurayPlayer, service=ref,
-					cur=current, playnext=-1)
+					cur=current, playnext=playnext, clip=clip)
 
 	def enableCloseScreen(self):
 		self.closeScreen = True
@@ -402,7 +441,8 @@ class BlurayMain(Screen):
 
 	def Exit(self):
 		if '/media/Bluray_' in self.res:
-			Console().ePopen('umount -f %s' % self.res, self.umountIsoCallback)
+			# The player may still have a file open, -l detaches the image anyway
+			Console().ePopen(('/bin/umount', '/bin/umount', '-l', self.res), self.umountIsoCallback)
 		else:
 			self.close()
 
